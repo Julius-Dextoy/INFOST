@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  Image,
   StyleSheet,
   TouchableOpacity,
   Share,
@@ -61,10 +60,6 @@ const PostDetailScreen = ({ route, navigation }) => {
           <Text style={styles.date}>{formatDate(post.createdAt)}</Text>
         </View>
       </View>
-
-      {post.imageUrl && (
-        <Image source={{ uri: post.imageUrl }} style={styles.image} />
-      )}
 
       <View style={styles.contentContainer}>
         <Text style={styles.content}>{post.content}</Text>
@@ -131,11 +126,6 @@ const styles = StyleSheet.create({
   date: {
     fontSize: 12,
     color: '#BDC3C7',
-  },
-  image: {
-    width: '100%',
-    height: 250,
-    resizeMode: 'cover',
   },
   contentContainer: {
     padding: 16,

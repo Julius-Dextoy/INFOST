@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { db } from '../config/firebase';
-import { collection, query, orderBy, onSnapshot, where } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { CATEGORIES } from '../config/constants';
 import AnnouncementCard from '../components/AnnouncementCard';
 import CategoryFilter from '../components/CategoryFilter';

@@ -25,8 +25,10 @@ const AnnouncementCard = ({ post, onPress }) => {
         <View style={[styles.categoryBadge, { backgroundColor: getCategoryColor(post.category) }]}>
           <Text style={styles.categoryText}>{post.category}</Text>
         </View>
-        {post.isPinned && <Icon name="push-pin" size={16} color="#FF6B6B" />}
-        {post.isUrgent && <Icon name="warning" size={16} color="#FFA500" />}
+        <View style={styles.icons}>
+          {post.isPinned && <Icon name="push-pin" size={16} color="#FF6B6B" />}
+          {post.isUrgent && <Icon name="warning" size={16} color="#FFA500" />}
+        </View>
       </View>
       
       <Text style={styles.title}>{post.title}</Text>
@@ -74,6 +76,10 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 12,
     fontWeight: 'bold',
+  },
+  icons: {
+    flexDirection: 'row',
+    gap: 4,
   },
   title: {
     fontSize: 18,
