@@ -9,7 +9,7 @@ import {
   Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import { db } from '../config/firebase';
+import { auth, db } from '../config/firebase';
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { CATEGORIES } from '../config/constants';
 import AnnouncementCard from '../components/AnnouncementCard';
@@ -125,6 +125,18 @@ const HomeScreen = ({ navigation }) => {
     </View>
   );
 };
+
+// Set navigation options for the header
+HomeScreen.navigationOptions = ({ navigation }) => ({
+  headerRight: () => (
+    <TouchableOpacity 
+      onPress={() => navigation.navigate('Profile')}
+      style={{ marginRight: 15 }}
+    >
+      <Icon name="person" size={24} color="white" />
+    </TouchableOpacity>
+  ),
+});
 
 const styles = StyleSheet.create({
   container: {
