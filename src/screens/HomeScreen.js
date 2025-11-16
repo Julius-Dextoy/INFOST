@@ -7,6 +7,7 @@ import {
   Text,
   StyleSheet,
   Alert,
+  ImageBackground,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { auth, db } from '../config/firebase';
@@ -22,6 +23,20 @@ const HomeScreen = ({ navigation }) => {
   const [selectedCategory, setSelectedCategory] = useState(CATEGORIES.ALL);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Set navigation options
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity 
+          onPress={() => navigation.navigate('Profile')}
+          style={{ marginRight: 15 }}
+        >
+          <Icon name="account-circle" size={24} color="white" />
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
 
   useEffect(() => {
     // Fetch posts from Firestore
@@ -71,77 +86,83 @@ const HomeScreen = ({ navigation }) => {
     navigation.navigate('PostDetail', { post });
   };
 
+  // Navigate to Create tab instead of CreatePost screen
+  const handleCreatePost = () => {
+    navigation.navigate('Create');
+  };
+
   if (loading) {
     return <LoadingSpinner />;
   }
 
   return (
-    <View style={styles.container}>
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <Icon name="search" size={20} color="#6C757D" style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search announcements..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
+    <ImageBackground 
+      source={require('../../assets/Infost.png')}
+      style={styles.background}
+      resizeMode="cover"
+    >
+      <View style={styles.container}>
+        {/* Search Bar */}
+        <View style={styles.searchContainer}>
+          <Icon name="search" size={20} color="#6C757D" style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search announcements..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholderTextColor="#6C757D"
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Icon name="cancel" size={20} color="#6C757D" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Category Filter */}
+        <CategoryFilter
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
         />
-        {searchQuery ? (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <Icon name="close" size={20} color="#6C757D" />
-          </TouchableOpacity>
-        ) : null}
+
+        {/* Posts List */}
+        <FlatList
+          data={filteredPosts}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <AnnouncementCard post={item} onPress={() => handlePostPress(item)} />
+          )}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Icon name="article" size={64} color="#BDC3C7" />
+              <Text style={styles.emptyText}>No announcements found</Text>
+            </View>
+          }
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+        />
+
+        {/* Create Post FAB */}
+        <TouchableOpacity
+          style={styles.fab}
+          onPress={handleCreatePost}
+        >
+          <Icon name="add-comment" size={24} color="white" />
+        </TouchableOpacity>
       </View>
-
-      {/* Category Filter */}
-      <CategoryFilter
-        selectedCategory={selectedCategory}
-        onCategoryChange={setSelectedCategory}
-      />
-
-      {/* Posts List */}
-      <FlatList
-        data={filteredPosts}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <AnnouncementCard post={item} onPress={() => handlePostPress(item)} />
-        )}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Icon name="article" size={64} color="#BDC3C7" />
-            <Text style={styles.emptyText}>No announcements found</Text>
-          </View>
-        }
-        contentContainerStyle={styles.listContent}
-      />
-
-      {/* Create Post FAB */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => navigation.navigate('CreatePost')}
-      >
-        <Icon name="add" size={24} color="white" />
-      </TouchableOpacity>
-    </View>
+    </ImageBackground>
   );
 };
 
-// Set navigation options for the header
-HomeScreen.navigationOptions = ({ navigation }) => ({
-  headerRight: () => (
-    <TouchableOpacity 
-      onPress={() => navigation.navigate('Profile')}
-      style={{ marginRight: 15 }}
-    >
-      <Icon name="person" size={24} color="white" />
-    </TouchableOpacity>
-  ),
-});
-
 const styles = StyleSheet.create({
+  background: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: 'rgba(248, 249, 250, 0.85)',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -152,6 +173,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E9ECEF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   searchIcon: {
     marginRight: 8,
@@ -160,6 +186,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     fontSize: 16,
+    color: '#2C3E50',
   },
   listContent: {
     flexGrow: 1,
@@ -170,11 +197,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: 100,
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+    margin: 16,
+    borderRadius: 12,
   },
   emptyText: {
     fontSize: 16,
-    color: '#BDC3C7',
+    color: '#6C757D',
     marginTop: 16,
+    fontWeight: '500',
   },
   fab: {
     position: 'absolute',
@@ -188,9 +219,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 8,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowRadius: 8,
   },
 });
 

@@ -7,18 +7,85 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './src/config/firebase';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
-// Import screens
+// Import all screens from src/screens directly
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import CreatePostScreen from './src/screens/CreatePostScreen';
 import PostDetailScreen from './src/screens/PostDetailScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import EditProfileScreen from './src/screens/EditProfileScreen';
+import SecuritySettingsScreen from './src/screens/SecuritySettingsScreen';
+import NotificationSettingsScreen from './src/screens/NotificationSettingsScreen';
+import HelpSupportScreen from './src/screens/HelpSupportScreen';
+import AppSettingsScreen from './src/screens/AppSettingsScreen';
 import LoadingSpinner from './src/components/LoadingSpinner';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+// Profile Stack Navigator
+function ProfileStackNavigator() {
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: {
+          backgroundColor: '#007AFF',
+        },
+        headerTintColor: 'white',
+        headerTitleStyle: {
+          fontWeight: 'bold',
+        },
+      }}
+    >
+      <Stack.Screen 
+        name="ProfileMain" 
+        component={ProfileScreen}
+        options={{ 
+          title: 'Profile',
+          headerShown: true 
+        }}
+      />
+      <Stack.Screen 
+        name="EditProfile" 
+        component={EditProfileScreen}
+        options={{ 
+          title: 'Edit Profile' 
+        }}
+      />
+      <Stack.Screen 
+        name="SecuritySettings" 
+        component={SecuritySettingsScreen}
+        options={{ 
+          title: 'Security Settings' 
+        }}
+      />
+      <Stack.Screen 
+        name="NotificationSettings" 
+        component={NotificationSettingsScreen}
+        options={{ 
+          title: 'Notifications' 
+        }}
+      />
+      <Stack.Screen 
+        name="HelpSupport" 
+        component={HelpSupportScreen}
+        options={{ 
+          title: 'Help & Support' 
+        }}
+      />
+      <Stack.Screen 
+        name="AppSettings" 
+        component={AppSettingsScreen}
+        options={{ 
+          title: 'App Settings' 
+        }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+// Main Tab Navigator
 function MainTabNavigator() {
   return (
     <Tab.Navigator
@@ -27,9 +94,11 @@ function MainTabNavigator() {
           let iconName;
 
           if (route.name === 'Home') {
-            iconName = 'home';
+            iconName = 'dynamic-feed';
+          } else if (route.name === 'Create') {
+            iconName = 'add-comment';
           } else if (route.name === 'Profile') {
-            iconName = 'person';
+            iconName = 'account-circle';
           }
 
           return <Icon name={iconName} size={size} color={color} />;
@@ -43,6 +112,9 @@ function MainTabNavigator() {
         headerTitleStyle: {
           fontWeight: 'bold',
         },
+        tabBarStyle: {
+          backgroundColor: 'white',
+        },
       })}
     >
       <Tab.Screen 
@@ -53,10 +125,17 @@ function MainTabNavigator() {
         }}
       />
       <Tab.Screen 
-        name="Profile" 
-        component={ProfileScreen}
+        name="Create" 
+        component={CreatePostScreen}
         options={{
-          title: 'Profile',
+          title: 'Create Post',
+        }}
+      />
+      <Tab.Screen 
+        name="Profile" 
+        component={ProfileStackNavigator}
+        options={{
+          headerShown: false,
         }}
       />
     </Tab.Navigator>
@@ -83,26 +162,19 @@ export default function App() {
   return (
     <NavigationContainer>
       <StatusBar style="auto" />
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator>
         {user ? (
           // User is signed in
           <>
-            <Stack.Screen name="Main" component={MainTabNavigator} />
             <Stack.Screen 
-              name="CreatePost" 
-              component={CreatePostScreen}
-              options={{
-                headerShown: true,
-                title: 'Create Announcement',
-                headerStyle: { backgroundColor: '#007AFF' },
-                headerTintColor: 'white',
-              }}
+              name="Main" 
+              component={MainTabNavigator} 
+              options={{ headerShown: false }}
             />
             <Stack.Screen 
               name="PostDetail" 
               component={PostDetailScreen}
               options={{
-                headerShown: true,
                 title: 'Announcement',
                 headerStyle: { backgroundColor: '#007AFF' },
                 headerTintColor: 'white',
@@ -112,8 +184,16 @@ export default function App() {
         ) : (
           // User is not signed in
           <>
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="Register" component={RegisterScreen} />
+            <Stack.Screen 
+              name="Login" 
+              component={LoginScreen} 
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen 
+              name="Register" 
+              component={RegisterScreen} 
+              options={{ headerShown: false }}
+            />
           </>
         )}
       </Stack.Navigator>

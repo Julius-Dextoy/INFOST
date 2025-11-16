@@ -27,7 +27,7 @@ const AnnouncementCard = ({ post, onPress }) => {
         </View>
         <View style={styles.icons}>
           {post.isPinned && <Icon name="push-pin" size={16} color="#FF6B6B" />}
-          {post.isUrgent && <Icon name="warning" size={16} color="#FFA500" />}
+          {post.isUrgent && <Icon name="priority-high" size={16} color="#FFA500" />}
         </View>
       </View>
       
@@ -41,8 +41,14 @@ const AnnouncementCard = ({ post, onPress }) => {
       )}
       
       <View style={styles.footer}>
-        <Text style={styles.author}>By {post.authorName}</Text>
-        <Text style={styles.date}>{formatDate(post.createdAt)}</Text>
+        <View style={styles.authorContainer}>
+          <Icon name="person-outline" size={14} color="#7F8C8D" />
+          <Text style={styles.author}> {post.authorName}</Text>
+        </View>
+        <View style={styles.dateContainer}>
+          <Icon name="schedule" size={14} color="#BDC3C7" />
+          <Text style={styles.date}> {formatDate(post.createdAt)}</Text>
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -106,6 +112,14 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#ECF0F1',
     paddingTop: 12,
+  },
+  authorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dateContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   author: {
     fontSize: 12,
