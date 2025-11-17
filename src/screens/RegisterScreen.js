@@ -13,8 +13,10 @@ import {
 } from 'react-native';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { auth, db } from '../config/firebase';
-import { collection, doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { USER_ROLES, ADMIN_EMAILS } from '../config/roles';
+import { useTheme } from '../context/ThemeContext';
 
 const RegisterScreen = ({ navigation }) => {
   const [name, setName] = useState('');
@@ -22,6 +24,7 @@ const RegisterScreen = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const { colors, isDarkMode } = useTheme();
 
   const handleRegister = async () => {
     if (!name || !email || !password || !confirmPassword) {
@@ -44,20 +47,20 @@ const RegisterScreen = ({ navigation }) => {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // Update user profile with display name
+      const userRole = ADMIN_EMAILS.includes(email.toLowerCase()) ? USER_ROLES.ADMIN : USER_ROLES.USER;
+
       await updateProfile(user, {
         displayName: name
       });
 
-      // Create user document in Firestore
       await setDoc(doc(db, 'users', user.uid), {
         name: name,
         email: email,
+        role: userRole,
         createdAt: new Date(),
       });
 
-      // Navigation will be handled by auth state listener
-      Alert.alert('Success', 'Account created successfully!');
+      Alert.alert('Success', `Account created successfully! Your role: ${userRole}`);
     } catch (error) {
       console.error('Registration error:', error);
       let errorMessage = 'Failed to create account. Please try again.';
@@ -76,6 +79,121 @@ const RegisterScreen = ({ navigation }) => {
     }
   };
 
+  const styles = StyleSheet.create({
+    background: {
+      flex: 1,
+      width: '100%',
+      height: '100%',
+    },
+    container: {
+      flex: 1,
+    },
+    scrollContainer: {
+      flexGrow: 1,
+      justifyContent: 'center',
+    },
+    overlay: {
+      flex: 1,
+      backgroundColor: isDarkMode ? 'rgba(18, 18, 18, 0.95)' : 'rgba(255, 255, 255, 0.85)',
+      padding: 20,
+      justifyContent: 'center',
+    },
+    header: {
+      alignItems: 'center',
+      marginBottom: 40,
+    },
+    logoContainer: {
+      width: 120,
+      height: 120,
+      borderRadius: 60,
+      backgroundColor: isDarkMode ? colors.card : 'white',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 16,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 5,
+    },
+    title: {
+      fontSize: 32,
+      fontWeight: 'bold',
+      color: colors.text,
+      marginTop: 16,
+    },
+    subtitle: {
+      fontSize: 16,
+      color: colors.textSecondary,
+      marginTop: 8,
+    },
+    form: {
+      width: '100%',
+      backgroundColor: isDarkMode ? 'rgba(45, 45, 45, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+      borderRadius: 16,
+      padding: 20,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 5,
+    },
+    inputContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      marginBottom: 16,
+      paddingHorizontal: 12,
+    },
+    inputIcon: {
+      marginRight: 8,
+      color: colors.textSecondary,
+    },
+    input: {
+      flex: 1,
+      paddingVertical: 12,
+      fontSize: 16,
+      color: colors.text,
+    },
+    registerButton: {
+      flexDirection: 'row',
+      backgroundColor: colors.primary,
+      borderRadius: 8,
+      padding: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 8,
+    },
+    registerButtonDisabled: {
+      backgroundColor: colors.textSecondary,
+    },
+    buttonIcon: {
+      marginRight: 8,
+    },
+    registerButtonText: {
+      color: 'white',
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    loginContainer: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      marginTop: 24,
+    },
+    loginText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+    },
+    loginLink: {
+      color: colors.primary,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+  });
+
   return (
     <ImageBackground 
       source={require('../../assets/Infost.png')}
@@ -90,7 +208,7 @@ const RegisterScreen = ({ navigation }) => {
           <View style={styles.overlay}>
             <View style={styles.header}>
               <View style={styles.logoContainer}>
-                <Icon name="app-registration" size={80} color="#007AFF" />
+                <Icon name="app-registration" size={80} color={colors.primary} />
               </View>
               <Text style={styles.title}>Create Account</Text>
               <Text style={styles.subtitle}>Join InFost community</Text>
@@ -98,54 +216,54 @@ const RegisterScreen = ({ navigation }) => {
 
             <View style={styles.form}>
               <View style={styles.inputContainer}>
-                <Icon name="badge" size={20} color="#6C757D" style={styles.inputIcon} />
+                <Icon name="badge" size={20} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   placeholder="Full Name"
+                  placeholderTextColor={colors.textSecondary}
                   value={name}
                   onChangeText={setName}
                   autoComplete="name"
-                  placeholderTextColor="#6C757D"
                 />
               </View>
 
               <View style={styles.inputContainer}>
-                <Icon name="alternate-email" size={20} color="#6C757D" style={styles.inputIcon} />
+                <Icon name="alternate-email" size={20} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   placeholder="Email Address"
+                  placeholderTextColor={colors.textSecondary}
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   autoComplete="email"
-                  placeholderTextColor="#6C757D"
                 />
               </View>
 
               <View style={styles.inputContainer}>
-                <Icon name="lock" size={20} color="#6C757D" style={styles.inputIcon} />
+                <Icon name="lock" size={20} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   placeholder="Password"
+                  placeholderTextColor={colors.textSecondary}
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry
                   autoComplete="password-new"
-                  placeholderTextColor="#6C757D"
                 />
               </View>
 
               <View style={styles.inputContainer}>
-                <Icon name="lock-reset" size={20} color="#6C757D" style={styles.inputIcon} />
+                <Icon name="lock-reset" size={20} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   placeholder="Confirm Password"
+                  placeholderTextColor={colors.textSecondary}
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   secureTextEntry
                   autoComplete="password-new"
-                  placeholderTextColor="#6C757D"
                 />
               </View>
 
@@ -173,119 +291,5 @@ const RegisterScreen = ({ navigation }) => {
     </ImageBackground>
   );
 };
-
-const styles = StyleSheet.create({
-  background: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-  },
-  container: {
-    flex: 1,
-  },
-  scrollContainer: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    padding: 20,
-    justifyContent: 'center',
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: 40,
-  },
-  logoContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'white',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2C3E50',
-    marginTop: 16,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#6C757D',
-    marginTop: 8,
-  },
-  form: {
-    width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 16,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'white',
-    borderWidth: 1,
-    borderColor: '#E9ECEF',
-    borderRadius: 8,
-    marginBottom: 16,
-    paddingHorizontal: 12,
-  },
-  inputIcon: {
-    marginRight: 8,
-  },
-  input: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#2C3E50',
-  },
-  registerButton: {
-    flexDirection: 'row',
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    padding: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  registerButtonDisabled: {
-    backgroundColor: '#BDC3C7',
-  },
-  buttonIcon: {
-    marginRight: 8,
-  },
-  registerButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  loginContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  loginText: {
-    color: '#6C757D',
-    fontSize: 14,
-  },
-  loginLink: {
-    color: '#007AFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
 
 export default RegisterScreen;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,72 @@ import {
   ScrollView,
   ImageBackground,
   StatusBar,
+  Linking,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { signOut } from 'firebase/auth';
-import { auth } from '../config/firebase';
+import { auth, db } from '../config/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { USER_ROLES } from '../config/roles';
+import { useTheme } from '../context/ThemeContext';
 
 const ProfileScreen = ({ navigation }) => {
   const user = auth.currentUser;
+  const [userRole, setUserRole] = useState(USER_ROLES.USER);
+  const [localProfileImage, setLocalProfileImage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const { colors, isDarkMode } = useTheme();
+
+  useEffect(() => {
+    // Fetch user role and profile image
+    const fetchUserData = async () => {
+      if (user) {
+        try {
+          // Fetch user role
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          if (userDoc.exists()) {
+            setUserRole(userDoc.data().role || USER_ROLES.USER);
+          }
+
+          // Load local profile image
+          try {
+            const savedImage = await AsyncStorage.getItem(`profileImage_${user.uid}`);
+            if (savedImage) {
+              setLocalProfileImage(savedImage);
+            }
+          } catch (imageError) {
+            console.error('Error loading local profile image:', imageError);
+            // Continue even if profile image fails to load
+          }
+        } catch (error) {
+          console.error('Error fetching user data:', error);
+        } finally {
+          setLoading(false);
+        }
+      } else {
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, [user]);
+
+  // Function to open Google Maps with Trinidad, Bohol
+  const openGoogleMaps = () => {
+    const latitude = 10.0790;
+    const longitude = 124.3430;
+    const label = 'Trinidad, Bohol, Philippines';
+    
+    const url = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}&query_place_id=${encodeURIComponent(label)}`;
+    
+    Linking.openURL(url).catch(err => {
+      Alert.alert('Error', 'Failed to open Google Maps');
+      console.error('Error opening maps:', err);
+    });
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -41,13 +100,46 @@ const ProfileScreen = ({ navigation }) => {
     );
   };
 
-  const handleAbout = () => {
-    Alert.alert(
-      'About InFost',
-      `InFost v1.0.0\n\nA modern announcement platform for communities and organizations.\n\n🔒 Secure & Reliable\n📱 User-Friendly Interface\n🌐 Real-time Updates\n\nBuilt with cutting-edge technology to keep you connected.`,
-      [{ text: 'Close', style: 'default' }]
+  // Create styles using current theme
+  const styles = createStyles(colors, isDarkMode);
+
+  // Show loading while fetching user data
+  if (loading) {
+    return (
+      <ImageBackground 
+        source={require('../../assets/Infost.png')}
+        style={styles.background}
+        resizeMode="cover"
+      >
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={styles.loadingText}>Loading profile...</Text>
+        </View>
+      </ImageBackground>
     );
-  };
+  }
+
+  // Show message if no user is logged in (shouldn't happen normally)
+  if (!user) {
+    return (
+      <ImageBackground 
+        source={require('../../assets/Infost.png')}
+        style={styles.background}
+        resizeMode="cover"
+      >
+        <View style={styles.noUserContainer}>
+          <Icon name="error" size={64} color={colors.error} />
+          <Text style={styles.noUserText}>No user logged in</Text>
+          <TouchableOpacity 
+            style={styles.loginButton}
+            onPress={() => navigation.navigate('Login')}
+          >
+            <Text style={styles.loginButtonText}>Go to Login</Text>
+          </TouchableOpacity>
+        </View>
+      </ImageBackground>
+    );
+  }
 
   return (
     <ImageBackground 
@@ -55,23 +147,56 @@ const ProfileScreen = ({ navigation }) => {
       style={styles.background}
       resizeMode="cover"
     >
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         <View style={styles.overlay}>
           {/* Header Section */}
           <View style={styles.header}>
             <View style={styles.avatarContainer}>
-              <View style={styles.avatar}>
-                <Icon name="account-circle" size={80} color="#FFFFFF" />
-              </View>
+              <TouchableOpacity onPress={() => navigation.navigate('EditProfile')}>
+                {localProfileImage ? (
+                  <Image 
+                    source={{ uri: localProfileImage }} 
+                    style={styles.avatarImage}
+                  />
+                ) : user?.photoURL ? (
+                  <Image 
+                    source={{ uri: user.photoURL }} 
+                    style={styles.avatarImage}
+                  />
+                ) : (
+                  <View style={styles.avatar}>
+                    <Icon name="account-circle" size={80} color="#FFFFFF" />
+                  </View>
+                )}
+              </TouchableOpacity>
               <View style={styles.verifiedBadge}>
-                <Icon name="verified" size={16} color="#007AFF" />
+                <Icon name="verified" size={16} color={colors.primary} />
               </View>
             </View>
             <Text style={styles.name}>{user?.displayName || 'User'}</Text>
             <Text style={styles.email}>{user?.email}</Text>
+            
+            {/* User Role Display */}
+            <View style={[
+              styles.roleBadge, 
+              userRole === USER_ROLES.ADMIN ? styles.adminBadge : styles.userBadge
+            ]}>
+              <Icon 
+                name={userRole === USER_ROLES.ADMIN ? "admin-panel-settings" : "person"} 
+                size={14} 
+                color={userRole === USER_ROLES.ADMIN ? "#FFFFFF" : colors.primary} 
+              />
+              <Text style={[
+                styles.roleText,
+                userRole === USER_ROLES.ADMIN ? styles.adminRoleText : styles.userRoleText
+              ]}>
+                {userRole === USER_ROLES.ADMIN ? 'Administrator' : 'User'}
+              </Text>
+            </View>
+            
             <View style={styles.memberSince}>
-              <Icon name="calendar-today" size={12} color="#6C757D" />
+              <Icon name="calendar-today" size={12} color={colors.textSecondary} />
               <Text style={styles.memberSinceText}>
                 Member since {user?.metadata?.creationTime ? new Date(user.metadata.creationTime).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Recently'}
               </Text>
@@ -80,44 +205,37 @@ const ProfileScreen = ({ navigation }) => {
 
           {/* Quick Actions */}
           <View style={styles.quickActions}>
+            {/* Edit Profile */}
             <TouchableOpacity 
               style={styles.quickAction} 
               onPress={() => navigation.navigate('EditProfile')}
             >
-              <View style={[styles.quickActionIcon, { backgroundColor: '#007AFF' }]}>
+              <View style={[styles.quickActionIcon, { backgroundColor: colors.primary }]}>
                 <Icon name="edit" size={20} color="#FFFFFF" />
               </View>
               <Text style={styles.quickActionText}>Edit</Text>
             </TouchableOpacity>
 
+            {/* Change Password */}
             <TouchableOpacity 
               style={styles.quickAction} 
               onPress={() => navigation.navigate('SecuritySettings')}
             >
-              <View style={[styles.quickActionIcon, { backgroundColor: '#34C759' }]}>
-                <Icon name="security" size={20} color="#FFFFFF" />
+              <View style={[styles.quickActionIcon, { backgroundColor: '#4CAF50' }]}>
+                <Icon name="vpn-key" size={20} color="#FFFFFF" />
               </View>
-              <Text style={styles.quickActionText}>Security</Text>
+              <Text style={styles.quickActionText}>Password</Text>
             </TouchableOpacity>
 
+            {/* Map */}
             <TouchableOpacity 
               style={styles.quickAction} 
-              onPress={() => navigation.navigate('NotificationSettings')}
+              onPress={openGoogleMaps}
             >
-              <View style={[styles.quickActionIcon, { backgroundColor: '#FF9500' }]}>
-                <Icon name="notifications" size={20} color="#FFFFFF" />
+              <View style={[styles.quickActionIcon, { backgroundColor: '#F44336' }]}>
+                <Icon name="map" size={20} color="#FFFFFF" />
               </View>
-              <Text style={styles.quickActionText}>Alerts</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={styles.quickAction} 
-              onPress={() => navigation.navigate('AppSettings')}
-            >
-              <View style={[styles.quickActionIcon, { backgroundColor: '#5856D6' }]}>
-                <Icon name="settings" size={20} color="#FFFFFF" />
-              </View>
-              <Text style={styles.quickActionText}>Settings</Text>
+              <Text style={styles.quickActionText}>Trinidad Map</Text>
             </TouchableOpacity>
           </View>
 
@@ -125,89 +243,70 @@ const ProfileScreen = ({ navigation }) => {
           <View style={styles.menuSection}>
             <Text style={styles.sectionTitle}>Account Management</Text>
             <View style={styles.menuCard}>
+              {/* Edit Profile */}
               <TouchableOpacity 
                 style={styles.menuItem} 
                 onPress={() => navigation.navigate('EditProfile')}
               >
                 <View style={styles.menuItemLeft}>
-                  <View style={[styles.menuIcon, { backgroundColor: 'rgba(0, 122, 255, 0.1)' }]}>
-                    <Icon name="person" size={20} color="#007AFF" />
+                  <View style={[styles.menuIcon, { backgroundColor: `${colors.primary}20` }]}>
+                    <Icon name="person" size={20} color={colors.primary} />
                   </View>
                   <View>
                     <Text style={styles.menuText}>Edit Profile</Text>
                     <Text style={styles.menuSubtext}>Update your personal information</Text>
                   </View>
                 </View>
-                <Icon name="chevron-right" size={20} color="#BDC3C7" />
+                <Icon name="chevron-right" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
 
+              {/* Change Password */}
               <TouchableOpacity 
                 style={styles.menuItem} 
                 onPress={() => navigation.navigate('SecuritySettings')}
               >
-                <View style={[styles.menuIcon, { backgroundColor: 'rgba(52, 199, 89, 0.1)' }]}>
-                  <Icon name="lock" size={20} color="#34C759" />
+                <View style={styles.menuItemLeft}>
+                  <View style={[styles.menuIcon, { backgroundColor: 'rgba(76, 175, 80, 0.2)' }]}>
+                    <Icon name="vpn-key" size={20} color="#4CAF50" />
+                  </View>
+                  <View>
+                    <Text style={styles.menuText}>Change Password</Text>
+                    <Text style={styles.menuSubtext}>Update your account password</Text>
+                  </View>
                 </View>
-                <View>
-                  <Text style={styles.menuText}>Security Settings</Text>
-                  <Text style={styles.menuSubtext}>Password, privacy, and security</Text>
-                </View>
-                <Icon name="chevron-right" size={20} color="#BDC3C7" />
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={styles.menuItem} 
-                onPress={() => navigation.navigate('NotificationSettings')}
-              >
-                <View style={[styles.menuIcon, { backgroundColor: 'rgba(255, 149, 0, 0.1)' }]}>
-                  <Icon name="notifications" size={20} color="#FF9500" />
-                </View>
-                <View>
-                  <Text style={styles.menuText}>Notifications</Text>
-                  <Text style={styles.menuSubtext}>Manage alerts and preferences</Text>
-                </View>
-                <Icon name="chevron-right" size={20} color="#BDC3C7" />
+                <Icon name="chevron-right" size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
           </View>
 
-          <View style={styles.menuSection}>
-            <Text style={styles.sectionTitle}>Support & Information</Text>
-            <View style={styles.menuCard}>
-              <TouchableOpacity 
-                style={styles.menuItem} 
-                onPress={() => navigation.navigate('HelpSupport')}
-              >
-                <View style={[styles.menuIcon, { backgroundColor: 'rgba(255, 45, 85, 0.1)' }]}>
-                  <Icon name="support-agent" size={20} color="#FF2D55" />
-                </View>
-                <View>
-                  <Text style={styles.menuText}>Help & Support</Text>
-                  <Text style={styles.menuSubtext}>Get help and contact support</Text>
-                </View>
-                <Icon name="chevron-right" size={20} color="#BDC3C7" />
-              </TouchableOpacity>
-
-              <TouchableOpacity 
-                style={styles.menuItem} 
-                onPress={handleAbout}
-              >
-                <View style={[styles.menuIcon, { backgroundColor: 'rgba(142, 142, 147, 0.1)' }]}>
-                  <Icon name="info" size={20} color="#8E8E93" />
-                </View>
-                <View>
-                  <Text style={styles.menuText}>About InFost</Text>
-                  <Text style={styles.menuSubtext}>App information and version</Text>
-                </View>
-                <Icon name="chevron-right" size={20} color="#BDC3C7" />
-              </TouchableOpacity>
+          {/* Admin Tools Section - Only visible to admins */}
+          {userRole === USER_ROLES.ADMIN && (
+            <View style={styles.menuSection}>
+              <Text style={styles.sectionTitle}>Admin Tools</Text>
+              <View style={styles.menuCard}>
+                <TouchableOpacity 
+                  style={styles.menuItem} 
+                  onPress={() => navigation.navigate('UserList')}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <View style={[styles.menuIcon, { backgroundColor: `${colors.primary}20` }]}>
+                      <Icon name="people" size={20} color={colors.primary} />
+                    </View>
+                    <View>
+                      <Text style={styles.menuText}>All Users</Text>
+                      <Text style={styles.menuSubtext}>View and manage all application users</Text>
+                    </View>
+                  </View>
+                  <Icon name="chevron-right" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
+          )}
 
           {/* Logout Section */}
           <View style={styles.logoutSection}>
             <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <Icon name="logout" size={20} color="#FF3B30" />
+              <Icon name="logout" size={20} color={colors.error} />
               <Text style={styles.logoutText}>Sign Out</Text>
             </TouchableOpacity>
           </View>
@@ -217,7 +316,8 @@ const ProfileScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
+// Move styles outside the component
+const createStyles = (colors, isDarkMode) => StyleSheet.create({
   background: {
     flex: 1,
     width: '100%',
@@ -228,11 +328,47 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(248, 249, 250, 0.95)',
+    backgroundColor: isDarkMode ? 'rgba(18, 18, 18, 0.95)' : 'rgba(248, 249, 250, 0.95)',
     paddingBottom: 20,
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: isDarkMode ? 'rgba(18, 18, 18, 0.95)' : 'rgba(248, 249, 250, 0.95)',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: colors.text,
+  },
+  noUserContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: isDarkMode ? 'rgba(18, 18, 18, 0.95)' : 'rgba(248, 249, 250, 0.95)',
+    padding: 20,
+  },
+  noUserText: {
+    fontSize: 18,
+    color: colors.text,
+    marginTop: 16,
+    marginBottom: 24,
+    textAlign: 'center',
+  },
+  loginButton: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  loginButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   header: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     alignItems: 'center',
     paddingVertical: 40,
     paddingHorizontal: 20,
@@ -253,10 +389,23 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#007AFF',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  avatarImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: colors.primary,
+    borderWidth: 3,
+    borderColor: colors.card,
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -266,7 +415,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 4,
     right: 4,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderRadius: 10,
     padding: 2,
     shadowColor: '#000',
@@ -278,27 +427,54 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#1D1D1F',
+    color: colors.text,
     marginBottom: 4,
     textAlign: 'center',
   },
   email: {
     fontSize: 16,
-    color: '#6C757D',
+    color: colors.textSecondary,
     marginBottom: 8,
     textAlign: 'center',
+  },
+  roleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    marginBottom: 8,
+  },
+  adminBadge: {
+    backgroundColor: colors.primary,
+  },
+  userBadge: {
+    backgroundColor: `${colors.primary}20`,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  roleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  adminRoleText: {
+    color: '#FFFFFF',
+  },
+  userRoleText: {
+    color: colors.primary,
   },
   memberSince: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8F9FA',
+    backgroundColor: colors.surface,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
   },
   memberSinceText: {
     fontSize: 12,
-    color: '#6C757D',
+    color: colors.textSecondary,
     marginLeft: 4,
     fontWeight: '500',
   },
@@ -326,7 +502,7 @@ const styles = StyleSheet.create({
   },
   quickActionText: {
     fontSize: 12,
-    color: '#6C757D',
+    color: colors.textSecondary,
     fontWeight: '500',
   },
   menuSection: {
@@ -336,12 +512,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1D1D1F',
+    color: colors.text,
     marginBottom: 12,
     marginLeft: 4,
   },
   menuCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderRadius: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -357,7 +533,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F4',
+    borderBottomColor: colors.border,
   },
   menuItemLeft: {
     flexDirection: 'row',
@@ -374,12 +550,12 @@ const styles = StyleSheet.create({
   },
   menuText: {
     fontSize: 16,
-    color: '#1D1D1F',
+    color: colors.text,
     fontWeight: '500',
   },
   menuSubtext: {
     fontSize: 12,
-    color: '#6C757D',
+    color: colors.textSecondary,
     marginTop: 2,
   },
   logoutSection: {
@@ -390,11 +566,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     paddingVertical: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#FF3B30',
+    borderColor: colors.error,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -403,7 +579,7 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     fontSize: 16,
-    color: '#FF3B30',
+    color: colors.error,
     fontWeight: '600',
     marginLeft: 8,
   },

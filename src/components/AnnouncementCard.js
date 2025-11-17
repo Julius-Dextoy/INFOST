@@ -1,8 +1,18 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { 
+  View, 
+  Text, 
+  TouchableOpacity, 
+  StyleSheet, 
+  Image, 
+  Alert 
+} from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { auth, db } from '../config/firebase';
+import { doc, deleteDoc } from 'firebase/firestore';
+import { USER_ROLES } from '../config/roles';
 
-const AnnouncementCard = ({ post, onPress }) => {
+const AnnouncementCard = ({ post, onPress, onEdit, userRole, showActions = false }) => {
   const getCategoryColor = (category) => {
     switch (category) {
       case 'Events': return '#FF6B6B';
@@ -17,6 +27,35 @@ const AnnouncementCard = ({ post, onPress }) => {
     if (!timestamp) return '';
     const date = timestamp.toDate();
     return date.toLocaleDateString();
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      'Delete Announcement',
+      'Are you sure you want to delete this announcement? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteDoc(doc(db, 'posts', post.id));
+              Alert.alert('Success', 'Announcement deleted successfully!');
+            } catch (error) {
+              console.error('Error deleting post:', error);
+              Alert.alert('Error', 'Failed to delete announcement.');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handleEdit = () => {
+    if (onEdit) {
+      onEdit(post);
+    }
   };
 
   return (
@@ -50,6 +89,21 @@ const AnnouncementCard = ({ post, onPress }) => {
           <Text style={styles.date}> {formatDate(post.createdAt)}</Text>
         </View>
       </View>
+
+      {/* Edit/Delete Actions - Only show for admins and if showActions is true */}
+      {showActions && userRole === USER_ROLES.ADMIN && (
+        <View style={styles.actions}>
+          <TouchableOpacity style={styles.editButton} onPress={handleEdit}>
+            <Icon name="edit" size={16} color="#007AFF" />
+            <Text style={styles.editButtonText}>Edit</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
+            <Icon name="delete" size={16} color="#FF3B30" />
+            <Text style={styles.deleteButtonText}>Delete</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </TouchableOpacity>
   );
 };
@@ -128,6 +182,44 @@ const styles = StyleSheet.create({
   date: {
     fontSize: 12,
     color: '#BDC3C7',
+  },
+  // New styles for edit/delete actions
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#ECF0F1',
+    gap: 8,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 122, 255, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  editButtonText: {
+    color: '#007AFF',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 59, 48, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  deleteButtonText: {
+    color: '#FF3B30',
+    fontSize: 12,
+    fontWeight: '600',
+    marginLeft: 4,
   },
 });
 

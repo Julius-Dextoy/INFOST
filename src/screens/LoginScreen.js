@@ -15,8 +15,10 @@ import {
   Image,
 } from 'react-native';
 import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '../config/firebase';
+import { auth, db } from '../config/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { useTheme } from '../context/ThemeContext';
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
@@ -25,6 +27,29 @@ const LoginScreen = ({ navigation }) => {
   const [resetEmail, setResetEmail] = useState('');
   const [resetModalVisible, setResetModalVisible] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const { colors, isDarkMode } = useTheme();
+
+  // Function to check if user account is disabled
+  const checkUserStatus = async (user) => {
+    try {
+      const userDoc = await getDoc(doc(db, 'users', user.uid));
+      if (userDoc.exists() && userDoc.data().disabled) {
+        // Sign out the user and show message
+        await auth.signOut();
+        Alert.alert(
+          'Account Disabled', 
+          'Your account has been disabled by an administrator. Please contact support for assistance.',
+          [{ text: 'OK' }]
+        );
+        return false;
+      }
+      return true;
+    } catch (error) {
+      console.error('Error checking user status:', error);
+      return true; // Allow login if there's an error checking status
+    }
+  };
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -34,7 +59,18 @@ const LoginScreen = ({ navigation }) => {
 
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+      
+      // Check if user account is disabled
+      const isActive = await checkUserStatus(user);
+      if (!isActive) {
+        return; // User is disabled, don't proceed
+      }
+      
+      // User is active, login successful
+      // Navigation will happen automatically via auth state listener
+      
     } catch (error) {
       console.error('Login error:', error);
       let errorMessage = 'Failed to login. Please try again.';
@@ -47,6 +83,10 @@ const LoginScreen = ({ navigation }) => {
         errorMessage = 'Incorrect password.';
       } else if (error.code === 'auth/too-many-requests') {
         errorMessage = 'Too many failed attempts. Please try again later.';
+      } else if (error.code === 'auth/network-request-failed') {
+        errorMessage = 'Network connection failed. Please check your internet connection.';
+      } else if (error.code === 'auth/user-disabled') {
+        errorMessage = 'This account has been disabled. Please contact support.';
       }
       
       Alert.alert('Login Failed', errorMessage);
@@ -56,7 +96,7 @@ const LoginScreen = ({ navigation }) => {
   };
 
   const handleForgotPassword = () => {
-    setResetEmail(email); // Pre-fill with the email from login form if available
+    setResetEmail(email);
     setResetModalVisible(true);
   };
 
@@ -66,7 +106,6 @@ const LoginScreen = ({ navigation }) => {
       return;
     }
 
-    // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(resetEmail)) {
       Alert.alert('Error', 'Please enter a valid email address');
@@ -75,21 +114,7 @@ const LoginScreen = ({ navigation }) => {
 
     setResetLoading(true);
     try {
-      // Configure the action code settings for email handling
-      const actionCodeSettings = {
-        url: 'https://infost-app.firebaseapp.com/__/auth/action', // Your Firebase auth domain
-        handleCodeInApp: true, // This must be true for mobile apps
-        iOS: {
-          bundleId: 'com.yourcompany.infost' // Your iOS bundle ID if you have one
-        },
-        android: {
-          packageName: 'com.yourcompany.infost', // Your Android package name
-          installApp: false,
-          minimumVersion: '12'
-        }
-      };
-
-      await sendPasswordResetEmail(auth, resetEmail, actionCodeSettings);
+      await sendPasswordResetEmail(auth, resetEmail);
       
       Alert.alert(
         'Reset Email Sent! ✅',
@@ -110,7 +135,6 @@ const LoginScreen = ({ navigation }) => {
         ]
       );
       
-      // Clear the reset email field
       setResetEmail('');
     } catch (error) {
       console.error('Password reset error:', error);
@@ -140,30 +164,267 @@ const LoginScreen = ({ navigation }) => {
     setResetLoading(false);
   };
 
-  const testEmailDelivery = async () => {
-    // This is a test function to verify email delivery
-    Alert.alert(
-      'Test Email Delivery',
-      'This will send a test reset email to verify delivery.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel'
-        },
-        {
-          text: 'Send Test',
-          onPress: async () => {
-            try {
-              await sendPasswordResetEmail(auth, resetEmail);
-              Alert.alert('Test Sent', 'Check your email inbox and spam folder.');
-            } catch (error) {
-              Alert.alert('Test Failed', error.message);
-            }
-          }
-        }
-      ]
-    );
+  const togglePasswordVisibility = () => {
+    setShowPassword(!showPassword);
   };
+
+  const styles = StyleSheet.create({
+    background: {
+      flex: 1,
+      width: '100%',
+      height: '100%',
+    },
+    container: {
+      flex: 1,
+    },
+    scrollContainer: {
+      flexGrow: 1,
+      justifyContent: 'center',
+    },
+    overlay: {
+      flex: 1,
+      backgroundColor: isDarkMode ? 'rgba(18, 18, 18, 0.95)' : 'rgba(255, 255, 255, 0.85)',
+      padding: 20,
+      justifyContent: 'center',
+    },
+    header: {
+      alignItems: 'center',
+      marginBottom: 40,
+    },
+    logoImageContainer: {
+      width: 120,
+      height: 120,
+      borderRadius: 60,
+      backgroundColor: 'transparent',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 16,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 5,
+      overflow: 'hidden',
+    },
+    logoImage: {
+      width: '150%',
+      height: '100%',
+    },
+    title: {
+      fontSize: 32,
+      fontWeight: 'bold',
+      color: colors.text,
+      marginTop: 16,
+    },
+    subtitle: {
+      fontSize: 16,
+      color: colors.textSecondary,
+      marginTop: 8,
+    },
+    form: {
+      width: '100%',
+      backgroundColor: isDarkMode ? 'rgba(45, 45, 45, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+      borderRadius: 16,
+      padding: 20,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 8,
+      elevation: 5,
+    },
+    inputContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      marginBottom: 16,
+      paddingHorizontal: 12,
+    },
+    inputIcon: {
+      marginRight: 8,
+      color: colors.textSecondary,
+    },
+    input: {
+      flex: 1,
+      paddingVertical: 12,
+      fontSize: 16,
+      color: colors.text,
+    },
+    passwordVisibilityButton: {
+      padding: 4,
+    },
+    loginButton: {
+      flexDirection: 'row',
+      backgroundColor: colors.primary,
+      borderRadius: 8,
+      padding: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 8,
+    },
+    loginButtonDisabled: {
+      backgroundColor: colors.textSecondary,
+    },
+    buttonIcon: {
+      marginRight: 8,
+    },
+    loginButtonText: {
+      color: 'white',
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    forgotPassword: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 16,
+    },
+    forgotPasswordText: {
+      color: colors.primary,
+      fontSize: 14,
+    },
+    signupContainer: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      marginTop: 24,
+    },
+    signupText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+    },
+    signupLink: {
+      color: colors.primary,
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    modalContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      padding: 20,
+    },
+    modalContent: {
+      backgroundColor: colors.card,
+      borderRadius: 16,
+      padding: 24,
+      width: '100%',
+      maxWidth: 400,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 10,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    modalTitle: {
+      fontSize: 20,
+      fontWeight: 'bold',
+      color: colors.text,
+      marginLeft: 8,
+    },
+    modalDescription: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: 20,
+      lineHeight: 20,
+    },
+    modalInputContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      marginBottom: 16,
+    },
+    modalInput: {
+      flex: 1,
+      paddingVertical: 12,
+      fontSize: 16,
+      color: colors.text,
+      marginLeft: 8,
+    },
+    modalButtons: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
+    modalButton: {
+      flex: 1,
+      padding: 12,
+      borderRadius: 8,
+      alignItems: 'center',
+      marginHorizontal: 5,
+      flexDirection: 'row',
+      justifyContent: 'center',
+    },
+    cancelButton: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    resetButton: {
+      backgroundColor: colors.primary,
+    },
+    resetButtonDisabled: {
+      backgroundColor: colors.textSecondary,
+    },
+    cancelButtonText: {
+      color: colors.textSecondary,
+      fontWeight: '600',
+    },
+    resetButtonText: {
+      color: 'white',
+      fontWeight: '600',
+    },
+    debugButton: {
+      flexDirection: 'row',
+      padding: 12,
+      backgroundColor: '#FFF3CD',
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: '#FFEAA7',
+      marginBottom: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    debugText: {
+      color: '#856404',
+      fontSize: 12,
+      fontWeight: '500',
+      marginLeft: 4,
+    },
+    modalTips: {
+      backgroundColor: colors.surface,
+      borderRadius: 8,
+      padding: 16,
+    },
+    tipsTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: colors.text,
+      marginBottom: 8,
+    },
+    tipItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 6,
+    },
+    tipText: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginLeft: 6,
+      flex: 1,
+    },
+  });
 
   return (
     <ImageBackground 
@@ -178,7 +439,6 @@ const LoginScreen = ({ navigation }) => {
         <ScrollView contentContainerStyle={styles.scrollContainer}>
           <View style={styles.overlay}>
             <View style={styles.header}>
-              {/* Logo Image filling the entire circle */}
               <View style={styles.logoImageContainer}>
                 <Image 
                   source={require('../../assets/Infost.png')}
@@ -191,36 +451,43 @@ const LoginScreen = ({ navigation }) => {
             </View>
 
             <View style={styles.form}>
-              {/* Email Input */}
               <View style={styles.inputContainer}>
-                <Icon name="email" size={20} color="#6C757D" style={styles.inputIcon} />
+                <Icon name="email" size={20} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   placeholder="Email Address"
+                  placeholderTextColor={colors.textSecondary}
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   autoComplete="email"
-                  placeholderTextColor="#6C757D"
                 />
               </View>
 
-              {/* Password Input */}
               <View style={styles.inputContainer}>
-                <Icon name="lock" size={20} color="#6C757D" style={styles.inputIcon} />
+                <Icon name="lock" size={20} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   placeholder="Password"
+                  placeholderTextColor={colors.textSecondary}
                   value={password}
                   onChangeText={setPassword}
-                  secureTextEntry
+                  secureTextEntry={!showPassword}
                   autoComplete="password"
-                  placeholderTextColor="#6C757D"
                 />
+                <TouchableOpacity 
+                  style={styles.passwordVisibilityButton}
+                  onPress={togglePasswordVisibility}
+                >
+                  <Icon 
+                    name={showPassword ? "visibility-off" : "visibility"} 
+                    size={20} 
+                    color={colors.textSecondary} 
+                  />
+                </TouchableOpacity>
               </View>
 
-              {/* Sign In Button */}
               <TouchableOpacity
                 style={[styles.loginButton, loading && styles.loginButtonDisabled]}
                 onPress={handleLogin}
@@ -232,16 +499,14 @@ const LoginScreen = ({ navigation }) => {
                 </Text>
               </TouchableOpacity>
 
-              {/* Forgot Password */}
               <TouchableOpacity
                 style={styles.forgotPassword}
                 onPress={handleForgotPassword}
               >
-                <Icon name="help" size={16} color="#007AFF" />
+                <Icon name="help" size={16} color={colors.primary} />
                 <Text style={styles.forgotPasswordText}> Forgot Password?</Text>
               </TouchableOpacity>
 
-              {/* Sign Up Link */}
               <View style={styles.signupContainer}>
                 <Text style={styles.signupText}>Don't have an account? </Text>
                 <TouchableOpacity onPress={() => navigation.navigate('Register')}>
@@ -253,7 +518,6 @@ const LoginScreen = ({ navigation }) => {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Forgot Password Modal */}
       <Modal
         animationType="slide"
         transparent={true}
@@ -263,7 +527,7 @@ const LoginScreen = ({ navigation }) => {
         <View style={styles.modalContainer}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Icon name="lock-reset" size={24} color="#007AFF" />
+              <Icon name="lock-reset" size={24} color={colors.primary} />
               <Text style={styles.modalTitle}>Reset Password</Text>
             </View>
 
@@ -272,16 +536,16 @@ const LoginScreen = ({ navigation }) => {
             </Text>
 
             <View style={styles.modalInputContainer}>
-              <Icon name="email" size={20} color="#6C757D" />
+              <Icon name="email" size={20} color={colors.textSecondary} />
               <TextInput
                 style={styles.modalInput}
                 placeholder="Enter your email address"
+                placeholderTextColor={colors.textSecondary}
                 value={resetEmail}
                 onChangeText={setResetEmail}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
-                placeholderTextColor="#6C757D"
               />
             </View>
 
@@ -291,7 +555,7 @@ const LoginScreen = ({ navigation }) => {
                 onPress={handleCloseResetModal}
                 disabled={resetLoading}
               >
-                <Icon name="close" size={16} color="#6C757D" />
+                <Icon name="close" size={16} color={colors.textSecondary} />
                 <Text style={styles.cancelButtonText}> Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -313,18 +577,9 @@ const LoginScreen = ({ navigation }) => {
               </TouchableOpacity>
             </View>
 
-            {/* Debug Section - Remove in production */}
-            <TouchableOpacity 
-              style={styles.debugButton}
-              onPress={testEmailDelivery}
-            >
-              <Icon name="build" size={14} color="#856404" />
-              <Text style={styles.debugText}> Having issues? Tap here for help</Text>
-            </TouchableOpacity>
-
             <View style={styles.modalTips}>
               <Text style={styles.tipsTitle}>
-                <Icon name="info" size={14} color="#2C3E50" /> Email Delivery Tips:
+                <Icon name="info" size={14} color={colors.text} /> Email Delivery Tips:
               </Text>
               <View style={styles.tipItem}>
                 <Icon name="check-circle" size={14} color="#4ECDC4" />
@@ -349,261 +604,5 @@ const LoginScreen = ({ navigation }) => {
     </ImageBackground>
   );
 };
-
-const styles = StyleSheet.create({
-  background: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
-  },
-  container: {
-    flex: 1,
-  },
-  scrollContainer: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    padding: 20,
-    justifyContent: 'center',
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: 40,
-  },
-  // Logo Image Styles - Fills entire circle
-  logoImageContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'transparent',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-    overflow: 'hidden',
-  },
-  logoImage: {
-    width: '150%',
-    height: '100%',
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#2C3E50',
-    marginTop: 16,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#6C757D',
-    marginTop: 8,
-  },
-  form: {
-    width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 16,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'white',
-    borderWidth: 1,
-    borderColor: '#E9ECEF',
-    borderRadius: 8,
-    marginBottom: 16,
-    paddingHorizontal: 12,
-  },
-  inputIcon: {
-    marginRight: 8,
-  },
-  input: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#2C3E50',
-  },
-  loginButton: {
-    flexDirection: 'row',
-    backgroundColor: '#007AFF',
-    borderRadius: 8,
-    padding: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  loginButtonDisabled: {
-    backgroundColor: '#BDC3C7',
-  },
-  buttonIcon: {
-    marginRight: 8,
-  },
-  loginButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  forgotPassword: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 16,
-  },
-  forgotPasswordText: {
-    color: '#007AFF',
-    fontSize: 14,
-  },
-  signupContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 24,
-  },
-  signupText: {
-    color: '#6C757D',
-    fontSize: 14,
-  },
-  signupLink: {
-    color: '#007AFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  // Modal Styles
-  modalContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    padding: 20,
-  },
-  modalContent: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 24,
-    width: '100%',
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 10,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#2C3E50',
-    marginLeft: 8,
-  },
-  modalDescription: {
-    fontSize: 14,
-    color: '#6C757D',
-    marginBottom: 20,
-    lineHeight: 20,
-  },
-  modalInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'white',
-    borderWidth: 1,
-    borderColor: '#E9ECEF',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginBottom: 16,
-  },
-  modalInput: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: '#2C3E50',
-    marginLeft: 8,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  modalButton: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginHorizontal: 5,
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#F8F9FA',
-    borderWidth: 1,
-    borderColor: '#E9ECEF',
-  },
-  resetButton: {
-    backgroundColor: '#007AFF',
-  },
-  resetButtonDisabled: {
-    backgroundColor: '#BDC3C7',
-  },
-  cancelButtonText: {
-    color: '#6C757D',
-    fontWeight: '600',
-  },
-  resetButtonText: {
-    color: 'white',
-    fontWeight: '600',
-  },
-  debugButton: {
-    flexDirection: 'row',
-    padding: 12,
-    backgroundColor: '#FFF3CD',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FFEAA7',
-    marginBottom: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  debugText: {
-    color: '#856404',
-    fontSize: 12,
-    fontWeight: '500',
-    marginLeft: 4,
-  },
-  modalTips: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 8,
-    padding: 16,
-  },
-  tipsTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#2C3E50',
-    marginBottom: 8,
-  },
-  tipItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  tipText: {
-    fontSize: 12,
-    color: '#6C757D',
-    marginLeft: 6,
-    flex: 1,
-  },
-});
 
 export default LoginScreen;

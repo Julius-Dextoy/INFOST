@@ -10,6 +10,7 @@ import {
   Switch,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { useTheme } from '../context/ThemeContext';
 
 const AppSettingsScreen = ({ navigation }) => {
   const [darkMode, setDarkMode] = useState(false);
@@ -18,6 +19,7 @@ const AppSettingsScreen = ({ navigation }) => {
   const [dataSaver, setDataSaver] = useState(false);
   const [locationServices, setLocationServices] = useState(true);
   const [analytics, setAnalytics] = useState(true);
+  const { colors, isDarkMode } = useTheme();
 
   const handleClearCache = () => {
     Alert.alert(
@@ -57,10 +59,10 @@ const AppSettingsScreen = ({ navigation }) => {
     value,
     onToggle,
     onPress,
-    color = '#007AFF'
+    color = colors.primary
   }) => (
     <TouchableOpacity 
-      style={styles.settingOption} 
+      style={[styles.settingOption, { borderBottomColor: colors.border }]} 
       onPress={type === 'toggle' ? null : onPress}
       disabled={type === 'toggle'}
     >
@@ -69,8 +71,8 @@ const AppSettingsScreen = ({ navigation }) => {
           <Icon name={icon} size={20} color={color} />
         </View>
         <View style={styles.settingTextContainer}>
-          <Text style={styles.settingTitle}>{title}</Text>
-          <Text style={styles.settingDescription}>{description}</Text>
+          <Text style={[styles.settingTitle, { color: colors.text }]}>{title}</Text>
+          <Text style={[styles.settingDescription, { color: colors.textSecondary }]}>{description}</Text>
         </View>
       </View>
       
@@ -78,30 +80,127 @@ const AppSettingsScreen = ({ navigation }) => {
         <Switch
           value={value}
           onValueChange={onToggle}
-          trackColor={{ false: '#E5E5EA', true: color }}
-          thumbColor="#FFFFFF"
+          trackColor={{ false: colors.border, true: color }}
+          thumbColor={colors.background}
         />
       ) : (
-        <Icon name="chevron-right" size={20} color="#BDC3C7" />
+        <Icon name="chevron-right" size={20} color={colors.textSecondary} />
       )}
     </TouchableOpacity>
   );
 
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 20,
+      paddingVertical: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    backButton: {
+      padding: 4,
+    },
+    headerTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    headerPlaceholder: {
+      width: 32,
+    },
+    content: {
+      padding: 20,
+    },
+    section: {
+      marginBottom: 32,
+    },
+    sectionTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: colors.text,
+      marginBottom: 16,
+    },
+    settingsCard: {
+      backgroundColor: colors.card,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: 'hidden',
+    },
+    settingOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 16,
+      paddingHorizontal: 20,
+      borderBottomWidth: 1,
+    },
+    settingLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+    },
+    settingIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    settingTextContainer: {
+      flex: 1,
+    },
+    settingTitle: {
+      fontSize: 16,
+      fontWeight: '500',
+      marginBottom: 2,
+    },
+    settingDescription: {
+      fontSize: 12,
+    },
+    infoCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 20,
+    },
+    infoItem: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 8,
+    },
+    infoLabel: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    infoValue: {
+      fontSize: 14,
+      color: colors.text,
+      fontWeight: '500',
+    },
+  });
+
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.surface} />
       
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Icon name="arrow-back" size={24} color="#1D1D1F" />
+          <Icon name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>App Settings</Text>
         <View style={styles.headerPlaceholder} />
       </View>
 
       <View style={styles.content}>
-        {/* Appearance */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Appearance</Text>
           <View style={styles.settingsCard}>
@@ -133,7 +232,6 @@ const AppSettingsScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Privacy & Security */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Privacy & Security</Text>
           <View style={styles.settingsCard}>
@@ -169,7 +267,6 @@ const AppSettingsScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Data & Storage */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Data & Storage</Text>
           <View style={styles.settingsCard}>
@@ -180,7 +277,7 @@ const AppSettingsScreen = ({ navigation }) => {
               type="toggle"
               value={autoBackup}
               onToggle={setAutoBackup}
-              color="#007AFF"
+              color={colors.primary}
             />
             
             <SettingOption
@@ -206,12 +303,11 @@ const AppSettingsScreen = ({ navigation }) => {
               title="Clear Cache"
               description="Free up storage space"
               onPress={handleClearCache}
-              color="#FF3B30"
+              color={colors.error}
             />
           </View>
         </View>
 
-        {/* Notifications */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Notifications</Text>
           <View style={styles.settingsCard}>
@@ -233,7 +329,6 @@ const AppSettingsScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Advanced */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Advanced</Text>
           <View style={styles.settingsCard}>
@@ -252,7 +347,7 @@ const AppSettingsScreen = ({ navigation }) => {
               type="toggle"
               value={false}
               onToggle={() => {}}
-              color="#FF3B30"
+              color={colors.error}
             />
             
             <SettingOption
@@ -265,7 +360,6 @@ const AppSettingsScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* App Information */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>App Information</Text>
           <View style={styles.infoCard}>
@@ -288,7 +382,6 @@ const AppSettingsScreen = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Legal */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Legal</Text>
           <View style={styles.settingsCard}>
@@ -321,106 +414,5 @@ const AppSettingsScreen = ({ navigation }) => {
     </ScrollView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F4',
-  },
-  backButton: {
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1D1D1F',
-  },
-  headerPlaceholder: {
-    width: 32,
-  },
-  content: {
-    padding: 20,
-  },
-  section: {
-    marginBottom: 32,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1D1D1F',
-    marginBottom: 16,
-  },
-  settingsCard: {
-    backgroundColor: '#FBFBFD',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E5E7',
-    overflow: 'hidden',
-  },
-  settingOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F4',
-  },
-  settingLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  settingIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  settingTextContainer: {
-    flex: 1,
-  },
-  settingTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#1D1D1F',
-    marginBottom: 2,
-  },
-  settingDescription: {
-    fontSize: 12,
-    color: '#6C757D',
-  },
-  infoCard: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 12,
-    padding: 20,
-  },
-  infoItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  infoLabel: {
-    fontSize: 14,
-    color: '#6C757D',
-  },
-  infoValue: {
-    fontSize: 14,
-    color: '#1D1D1F',
-    fontWeight: '500',
-  },
-});
 
 export default AppSettingsScreen;
