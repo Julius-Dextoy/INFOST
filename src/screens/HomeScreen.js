@@ -113,7 +113,8 @@ const HomeScreen = ({ navigation }) => {
     if (searchQuery) {
       filtered = filtered.filter(post =>
         post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        post.content.toLowerCase().includes(searchQuery.toLowerCase())
+        post.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (post.location && post.location.address.toLowerCase().includes(searchQuery.toLowerCase()))
       );
     }
 
@@ -224,7 +225,37 @@ const HomeScreen = ({ navigation }) => {
       backgroundColor: colors.error,
       bottom: 90,
     },
+    statsContainer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      marginBottom: 8,
+    },
+    statItem: {
+      alignItems: 'center',
+      backgroundColor: colors.card,
+      padding: 8,
+      borderRadius: 8,
+      flex: 1,
+      marginHorizontal: 4,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statNumber: {
+      fontSize: 16,
+      fontWeight: 'bold',
+      color: colors.primary,
+    },
+    statLabel: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
   });
+
+  // Calculate stats
+  const totalPosts = posts.length;
+  const postsWithLocation = posts.filter(post => post.location).length;
 
   return (
     <ImageBackground 
@@ -248,6 +279,22 @@ const HomeScreen = ({ navigation }) => {
               <Icon name="cancel" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           ) : null}
+        </View>
+
+        {/* Stats Row */}
+        <View style={styles.statsContainer}>
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{totalPosts}</Text>
+            <Text style={styles.statLabel}>Total Posts</Text>
+          </View>
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{postsWithLocation}</Text>
+            <Text style={styles.statLabel}>With Location</Text>
+          </View>
+          <View style={styles.statItem}>
+            <Text style={styles.statNumber}>{filteredPosts.length}</Text>
+            <Text style={styles.statLabel}>Filtered</Text>
+          </View>
         </View>
 
         {/* Category Filter */}
