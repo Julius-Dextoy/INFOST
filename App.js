@@ -30,7 +30,7 @@ const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 // Profile Stack Navigator
-function ProfileStackNavigator() {
+function ProfileStackNavigator({ navigation }) {
   const { colors } = useTheme();
   
   return (
@@ -92,6 +92,48 @@ function ProfileStackNavigator() {
   );
 }
 
+// Home Stack Navigator
+function HomeStackNavigator() {
+  const { colors } = useTheme();
+  
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: {
+          backgroundColor: colors.primary,
+        },
+        headerTintColor: '#FFFFFF',
+        headerTitleStyle: {
+          fontWeight: 'bold',
+        },
+      }}
+    >
+      <Stack.Screen 
+        name="HomeMain" 
+        component={HomeScreen}
+        options={{ 
+          title: 'InFost',
+          headerShown: true 
+        }}
+      />
+      <Stack.Screen 
+        name="PostDetail" 
+        component={PostDetailScreen}
+        options={{ 
+          title: 'Announcement Details' 
+        }}
+      />
+      <Stack.Screen 
+        name="EditPost" 
+        component={EditPostScreen}
+        options={{ 
+          title: 'Edit Announcement' 
+        }}
+      />
+    </Stack.Navigator>
+  );
+}
+
 // Admin Tab Navigator
 function AdminTabNavigator() {
   const { colors, isDarkMode } = useTheme();
@@ -129,9 +171,9 @@ function AdminTabNavigator() {
     >
       <Tab.Screen 
         name="Home" 
-        component={HomeScreen}
+        component={HomeStackNavigator}
         options={{
-          title: 'InFost - Admin',
+          headerShown: false,
         }}
       />
       <Tab.Screen 
@@ -187,9 +229,9 @@ function UserTabNavigator() {
     >
       <Tab.Screen 
         name="Home" 
-        component={HomeScreen}
+        component={HomeStackNavigator}
         options={{
-          title: 'InFost',
+          headerShown: false,
         }}
       />
       <Tab.Screen 
@@ -200,6 +242,36 @@ function UserTabNavigator() {
         }}
       />
     </Tab.Navigator>
+  );
+}
+
+// Auth Stack Navigator
+function AuthStackNavigator() {
+  const { colors } = useTheme();
+
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerStyle: {
+          backgroundColor: colors.primary,
+        },
+        headerTintColor: '#FFFFFF',
+        headerTitleStyle: {
+          fontWeight: 'bold',
+        },
+      }}
+    >
+      <Stack.Screen 
+        name="Login" 
+        component={LoginScreen} 
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen 
+        name="Register" 
+        component={RegisterScreen} 
+        options={{ headerShown: false }}
+      />
+    </Stack.Navigator>
   );
 }
 
@@ -328,79 +400,52 @@ function MainApp() {
     return <LoadingSpinner />;
   }
 
-  // If user is disabled, show login screen
-  if (userDisabled) {
-    return (
-      <NavigationContainer theme={navigationTheme}>
-        <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-        <Stack.Navigator>
-          <Stack.Screen 
-            name="Login" 
-            component={LoginScreen} 
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen 
-            name="Register" 
-            component={RegisterScreen} 
-            options={{ headerShown: false }}
-          />
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-  }
-
   return (
     <NavigationContainer theme={navigationTheme}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <Stack.Navigator>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
         {user ? (
-          <>
-            {userRole === USER_ROLES.ADMIN ? (
-              <Stack.Screen 
-                name="Main" 
-                component={AdminTabNavigator} 
-                options={{ headerShown: false }}
-              />
-            ) : (
-              <Stack.Screen 
-                name="Main" 
-                component={UserTabNavigator} 
-                options={{ headerShown: false }}
-              />
-            )}
+          // User is logged in - show appropriate tab navigator based on role
+          userRole === USER_ROLES.ADMIN ? (
             <Stack.Screen 
-              name="PostDetail" 
-              component={PostDetailScreen}
-              options={{
-                title: 'Announcement',
-                headerStyle: { backgroundColor: colors.primary },
-                headerTintColor: '#FFFFFF',
-              }}
+              name="Main" 
+              component={AdminTabNavigator} 
             />
+          ) : (
             <Stack.Screen 
-              name="EditPost" 
-              component={EditPostScreen}
-              options={{
-                title: 'Edit Announcement',
-                headerStyle: { backgroundColor: colors.primary },
-                headerTintColor: '#FFFFFF',
-              }}
+              name="Main" 
+              component={UserTabNavigator} 
             />
-          </>
+          )
         ) : (
-          <>
-            <Stack.Screen 
-              name="Login" 
-              component={LoginScreen} 
-              options={{ headerShown: false }}
-            />
-            <Stack.Screen 
-              name="Register" 
-              component={RegisterScreen} 
-              options={{ headerShown: false }}
-            />
-          </>
+          // User is not logged in - show auth stack
+          <Stack.Screen 
+            name="Auth" 
+            component={AuthStackNavigator} 
+          />
         )}
+        
+        {/* Global screens that can be accessed from anywhere */}
+        <Stack.Screen 
+          name="PostDetail" 
+          component={PostDetailScreen}
+          options={{
+            title: 'Announcement',
+            headerShown: true,
+            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor: '#FFFFFF',
+          }}
+        />
+        <Stack.Screen 
+          name="EditPost" 
+          component={EditPostScreen}
+          options={{
+            title: 'Edit Announcement',
+            headerShown: true,
+            headerStyle: { backgroundColor: colors.primary },
+            headerTintColor: '#FFFFFF',
+          }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -194,6 +194,32 @@ const UserListScreen = ({ navigation }) => {
     }
   };
 
+  // NEW: Delete user function
+  const deleteUser = async (user) => {
+    if (currentUserRole !== USER_ROLES.ADMIN) {
+      Alert.alert('Access Denied', 'Only administrators can delete users.');
+      return;
+    }
+
+    // Prevent deleting yourself
+    if (user.id === auth.currentUser?.uid) {
+      Alert.alert('Error', 'You cannot delete your own account.');
+      return;
+    }
+
+    setActionUserId(user.id);
+    try {
+      await deleteDoc(doc(db, 'users', user.id));
+      Alert.alert('Success', 'User has been deleted successfully.');
+      fetchUsers(); // Refresh the list
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      Alert.alert('Error', 'Failed to delete user. Please try again.');
+    } finally {
+      setActionUserId(null);
+    }
+  };
+
   const showRoleConfirmation = (user, action) => {
     const actionText = action === 'promote' ? 'promote to administrator' : 'demote to regular user';
     const actionTitle = action === 'promote' ? 'Promote to Admin' : 'Demote to User';
@@ -206,6 +232,22 @@ const UserListScreen = ({ navigation }) => {
         {
           text: action === 'promote' ? 'Promote' : 'Demote',
           onPress: () => action === 'promote' ? promoteToAdmin(user) : demoteToUser(user)
+        }
+      ]
+    );
+  };
+
+  // NEW: Show delete confirmation
+  const showDeleteConfirmation = (user) => {
+    Alert.alert(
+      'Delete User Account',
+      `Are you sure you want to permanently delete ${user.displayName}'s account?\n\nThis action cannot be undone and will remove all user data from the system.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => deleteUser(user)
         }
       ]
     );
@@ -288,56 +330,71 @@ const UserListScreen = ({ navigation }) => {
         
         {currentUserRole === USER_ROLES.ADMIN && user.id !== auth.currentUser?.uid && (
           <View style={styles.actionButtons}>
-            {user.role === USER_ROLES.ADMIN ? (
+            <View style={styles.primaryActions}>
+              {user.role === USER_ROLES.ADMIN ? (
+                <TouchableOpacity 
+                  style={[styles.actionButton, styles.demoteButton, isUpdating && styles.buttonDisabled]}
+                  onPress={() => showRoleConfirmation(user, 'demote')}
+                  disabled={isUpdating}
+                >
+                  {isUpdating ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Icon name="arrow-downward" size={16} color="#FFFFFF" />
+                      <Text style={styles.actionButtonText}>Demote</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity 
+                  style={[styles.actionButton, styles.promoteButton, isUpdating && styles.buttonDisabled]}
+                  onPress={() => showRoleConfirmation(user, 'promote')}
+                  disabled={isUpdating}
+                >
+                  {isUpdating ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Icon name="arrow-upward" size={16} color="#FFFFFF" />
+                      <Text style={styles.actionButtonText}>Promote</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
+              
               <TouchableOpacity 
-                style={[styles.actionButton, styles.demoteButton, isUpdating && styles.buttonDisabled]}
-                onPress={() => showRoleConfirmation(user, 'demote')}
+                style={[
+                  styles.actionButton, 
+                  user.disabled ? styles.enableButton : styles.disableButton,
+                  isUpdating && styles.buttonDisabled
+                ]}
+                onPress={() => handleDisableUser(user)}
                 disabled={isUpdating}
               >
                 {isUpdating ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Icon name="arrow-downward" size={16} color="#FFFFFF" />
-                    <Text style={styles.actionButtonText}>Demote</Text>
+                    <Icon name={user.disabled ? "check-circle" : "block"} size={16} color="#FFFFFF" />
+                    <Text style={styles.actionButtonText}>
+                      {user.disabled ? 'Enable' : 'Disable'}
+                    </Text>
                   </>
                 )}
               </TouchableOpacity>
-            ) : (
-              <TouchableOpacity 
-                style={[styles.actionButton, styles.promoteButton, isUpdating && styles.buttonDisabled]}
-                onPress={() => showRoleConfirmation(user, 'promote')}
-                disabled={isUpdating}
-              >
-                {isUpdating ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Icon name="arrow-upward" size={16} color="#FFFFFF" />
-                    <Text style={styles.actionButtonText}>Promote</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            )}
+            </View>
             
+            {/* NEW: Delete button */}
             <TouchableOpacity 
-              style={[
-                styles.actionButton, 
-                user.disabled ? styles.enableButton : styles.disableButton,
-                isUpdating && styles.buttonDisabled
-              ]}
-              onPress={() => handleDisableUser(user)}
+              style={[styles.deleteButton, isUpdating && styles.buttonDisabled]}
+              onPress={() => showDeleteConfirmation(user)}
               disabled={isUpdating}
             >
               {isUpdating ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <>
-                  <Icon name={user.disabled ? "check-circle" : "block"} size={16} color="#FFFFFF" />
-                  <Text style={styles.actionButtonText}>
-                    {user.disabled ? 'Enable' : 'Disable'}
-                  </Text>
-                </>
+                <Icon name="delete" size={20} color="#FFFFFF" />
               )}
             </TouchableOpacity>
           </View>
@@ -432,7 +489,7 @@ const UserListScreen = ({ navigation }) => {
   );
 };
 
-// Move styles outside the component
+// Updated styles with delete button
 const createStyles = (colors, isDarkMode) => StyleSheet.create({
   background: {
     flex: 1,
@@ -630,7 +687,11 @@ const createStyles = (colors, isDarkMode) => StyleSheet.create({
   },
   actionButtons: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  primaryActions: {
+    flexDirection: 'row',
     gap: 8,
   },
   actionButton: {
@@ -654,6 +715,16 @@ const createStyles = (colors, isDarkMode) => StyleSheet.create({
   },
   enableButton: {
     backgroundColor: '#4CAF50',
+  },
+  // NEW: Delete button styles
+  deleteButton: {
+    backgroundColor: '#DC3545',
+    padding: 10,
+    borderRadius: 8,
+    minWidth: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   buttonDisabled: {
     opacity: 0.6,

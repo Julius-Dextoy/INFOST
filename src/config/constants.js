@@ -4,6 +4,7 @@ export const CATEGORIES = {
   NEWS: 'News',
   NOTICES: 'Notices',
   URGENT: 'Urgent'
+  
 };
 
 export const COLLECTIONS = {

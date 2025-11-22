@@ -60,12 +60,7 @@ const AnnouncementCard = ({ post, onPress, onEdit, userRole, showActions = false
       onEdit(post);
     }
   };
-
-  const handleLocationPress = () => {
-    if (post.location) {
-      Alert.alert('Location', `Location: ${post.location.address}`);
-    }
-  };
+  
 
   const styles = StyleSheet.create({
     card: {
@@ -221,12 +216,12 @@ const AnnouncementCard = ({ post, onPress, onEdit, userRole, showActions = false
       
       {/* Location Indicator - Visible to all users */}
       {post.location && (
-        <TouchableOpacity style={styles.locationContainer} onPress={handleLocationPress}>
+        <View style={styles.locationContainer}>
           <Icon name="location-on" size={16} color={colors.primary} />
           <Text style={styles.locationText} numberOfLines={1}>
             📍 {post.location.address}
           </Text>
-        </TouchableOpacity>
+        </View>
       )}
       
       {post.imageUrl && (

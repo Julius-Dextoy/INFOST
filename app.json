@@ -2,7 +2,7 @@
   "expo": {
     "name": "InFost",
     "slug": "infost",
-    "version": "1.0.0",
+    "version": "1.0.4",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/fost.png",
@@ -21,6 +21,12 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/fost.png",
         "backgroundColor": "#FFFFFF"
+      },
+      "package": "com.jaiira.infost"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "e65b1b5d-93d9-45be-93f4-a25a98b0a08a"
       }
     }
   }

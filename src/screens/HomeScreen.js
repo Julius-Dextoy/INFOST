@@ -43,8 +43,8 @@ const HomeScreen = ({ navigation }) => {
     });
   };
 
+  // Fetch user role
   useEffect(() => {
-    // Fetch user role
     const fetchUserRole = async () => {
       const user = auth.currentUser;
       if (user) {
@@ -62,8 +62,8 @@ const HomeScreen = ({ navigation }) => {
     fetchUserRole();
   }, []);
 
+  // Set navigation options
   useEffect(() => {
-    // Set navigation options
     navigation.setOptions({
       headerRight: () => (
         <TouchableOpacity 
@@ -76,8 +76,8 @@ const HomeScreen = ({ navigation }) => {
     });
   }, [navigation]);
 
+  // Fetch posts from Firestore
   useEffect(() => {
-    // Fetch posts from Firestore
     const postsQuery = query(
       collection(db, 'posts'),
       orderBy('createdAt', 'desc')
@@ -102,8 +102,8 @@ const HomeScreen = ({ navigation }) => {
     return () => unsubscribe();
   }, []);
 
+  // Filter posts based on category and search query
   useEffect(() => {
-    // Filter posts based on category and search query
     let filtered = posts;
 
     if (selectedCategory !== CATEGORIES.ALL) {
@@ -120,6 +120,20 @@ const HomeScreen = ({ navigation }) => {
 
     setFilteredPosts(filtered);
   }, [posts, selectedCategory, searchQuery]);
+
+  // Calculate category counts
+  const getCategoryCounts = () => {
+    const counts = {
+      [CATEGORIES.ALL]: posts.length,
+      'News': posts.filter(post => post.category === 'News').length,
+      'Events': posts.filter(post => post.category === 'Events').length,
+      'Notices': posts.filter(post => post.category === 'Notices').length,
+      'Urgent': posts.filter(post => post.category === 'Urgent').length,
+    };
+    return counts;
+  };
+
+  const categoryCounts = getCategoryCounts();
 
   const handlePostPress = (post) => {
     navigation.navigate('PostDetail', { post });
@@ -156,7 +170,7 @@ const HomeScreen = ({ navigation }) => {
     container: {
       flex: 1,
       backgroundColor: isDarkMode 
-        ? 'rgba(45, 45, 45, 0.7)'  // Lighter dark mode
+        ? 'rgba(45, 45, 45, 0.7)'
         : 'rgba(248, 249, 250, 0.7)',
     },
     searchContainer: {
@@ -256,6 +270,7 @@ const HomeScreen = ({ navigation }) => {
   // Calculate stats
   const totalPosts = posts.length;
   const postsWithLocation = posts.filter(post => post.location).length;
+  const currentFilteredCount = filteredPosts.length;
 
   return (
     <ImageBackground 
@@ -292,15 +307,16 @@ const HomeScreen = ({ navigation }) => {
             <Text style={styles.statLabel}>With Location</Text>
           </View>
           <View style={styles.statItem}>
-            <Text style={styles.statNumber}>{filteredPosts.length}</Text>
-            <Text style={styles.statLabel}>Filtered</Text>
+            <Text style={styles.statNumber}>{currentFilteredCount}</Text>
+            <Text style={styles.statLabel}>Showing</Text>
           </View>
         </View>
 
-        {/* Category Filter */}
+        {/* Category Filter with proper counts */}
         <CategoryFilter
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
+          categoryCounts={categoryCounts}
         />
 
         {/* Posts List */}
@@ -319,7 +335,9 @@ const HomeScreen = ({ navigation }) => {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Icon name="article" size={64} color={colors.textSecondary} />
-              <Text style={styles.emptyText}>No announcements found</Text>
+              <Text style={styles.emptyText}>
+                {posts.length === 0 ? 'No announcements yet' : 'No announcements match your search'}
+              </Text>
             </View>
           }
           contentContainerStyle={styles.listContent}
